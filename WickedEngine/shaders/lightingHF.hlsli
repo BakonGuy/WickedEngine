@@ -433,14 +433,7 @@ inline void light_rect(in ShaderEntity light, in Surface surface, inout Lighting
 		if ((GetFrame().options & OPTION_BIT_RAYTRACED_SHADOWS) == 0 || GetCamera().texture_rtshadow_index < 0 || (GetCamera().options & SHADERCAMERA_OPTION_USE_SHADOW_MASK) == 0)
 #endif // SHADOW_MASK_ENABLED
 		{
-			float4 shadow_pos = mul(load_entitymatrix(light.GetMatrixIndex() + 0), float4(surface.P, 1));
-			shadow_pos.xyz /= shadow_pos.w;
-			float2 shadow_uv = clipspace_to_uv(shadow_pos.xy);
-			[branch]
-			if (is_saturated(shadow_uv))
-			{
-				light_color *= shadow_2D(light, shadow_pos.z, shadow_uv.xy, 0, surface.pixel);
-			}
+			light_color *= shadow_cube(light, light.position - surface.P, surface.pixel);
 		}
 		
 		if (!any(light_color))

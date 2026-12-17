@@ -4129,7 +4129,6 @@ void UpdateVisibility(Visibility& vis)
 				}
 				break;
 				case LightComponent::SPOT:
-				case LightComponent::RECTANGLE:
 					if (light.forced_shadow_resolution >= 0)
 					{
 						rect.w = int(light.forced_shadow_resolution);
@@ -4142,6 +4141,7 @@ void UpdateVisibility(Visibility& vis)
 					}
 					break;
 				case LightComponent::POINT:
+				case LightComponent::RECTANGLE:
 					if (light.forced_shadow_resolution >= 0)
 					{
 						rect.w = int(light.forced_shadow_resolution) * 6;
@@ -4197,6 +4197,7 @@ void UpdateVisibility(Visibility& vis)
 							}
 							break;
 							case LightComponent::POINT:
+							case LightComponent::RECTANGLE:
 								lightrect.w /= 6;
 								break;
 							default:
@@ -5102,12 +5103,23 @@ void UpdatePerFrameData(
 
 			shaderentity.SetIndices(matrixCounter, maskTex);
 
-			if (shadowmap || (maskTex > 0))
+			if (maskTex > 0)
 			{
 				SHCAM shcam;
 				CreateSpotLightShadowCam(light, shcam);
 				XMStoreFloat4x4(&matrixArray[matrixCounter++], shcam.view_projection);
 				matrixCounter = std::min(matrixCounter, MATRIXARRAY_COUNT - 1);
+			}
+
+			if (shadowmap)
+			{
+				const float FarZ = 0.1f;	// watch out: reversed depth buffer! Also, light near plane is constant for simplicity, this should match on cpu side!
+				const float NearZ = std::max(1.0f, light.GetRange()); // watch out: reversed depth buffer!
+				const float fRange = FarZ / (FarZ - NearZ);
+				const float cubemapDepthRemapNear = fRange;
+				const float cubemapDepthRemapFar = -fRange * NearZ;
+				shaderentity.SetCubeRemapNear(cubemapDepthRemapNear);
+				shaderentity.SetCubeRemapFar(cubemapDepthRemapFar);
 			}
 
 			if (light.IsCastingShadow())
@@ -7208,7 +7220,6 @@ void DrawShadowmaps(
 		}
 		break;
 		case LightComponent::SPOT:
-		case LightComponent::RECTANGLE:
 		{
 			if (max_shadow_resolution_2D == 0 && light.forced_shadow_resolution < 0)
 				break;
@@ -7256,6 +7267,7 @@ void DrawShadowmaps(
 		}
 		break;
 		case LightComponent::POINT:
+		case LightComponent::RECTANGLE:
 		{
 			if (max_shadow_resolution_cube == 0 && light.forced_shadow_resolution < 0)
 				break;

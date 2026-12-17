@@ -97,14 +97,7 @@ float4 main(VertexToPixel input) : SV_TARGET
 		[branch]
 		if (light.IsCastingShadow())
 		{
-			float4 shadow_pos = mul(load_entitymatrix(light.GetMatrixIndex() + 0), float4(P, 1));
-			shadow_pos.xyz /= shadow_pos.w;
-			float2 shadow_uv = clipspace_to_uv(shadow_pos.xy);
-			[branch]
-			if (is_saturated(shadow_uv))
-			{
-				attenuation *= shadow_2D(light, shadow_pos.z, shadow_uv.xy, 0, input.pos.xy);
-			}
+			attenuation *= shadow_cube(light, Lunnormalized, input.pos.xy);
 		}
 			
 		[branch]
