@@ -146,8 +146,17 @@ inline void TiledLighting(inout Surface surface, inout Lighting lighting, uint f
 	[branch]
 	if (!surface.IsGIApplied() && camera.texture_vxgi_diffuse_index >= 0)
 	{
-		lighting.indirect.diffuse = bindless_textures_half4[descriptor_index(camera.texture_vxgi_diffuse_index)][surface.pixel].rgb;
+		const half4 vxgi_diffuse = bindless_textures_half4[descriptor_index(camera.texture_vxgi_diffuse_index)][surface.pixel];
+		lighting.indirect.diffuse = vxgi_diffuse.rgb;
 		surface.SetGIApplied(true);
+		[branch]
+		if (camera.texture_vxgi_specular_index < 0)
+		{
+			// Without voxel reflections, environment reflections reach the surface only where the diffuse cones
+			// found the sky: specular occlusion from that visibility ("Moving Frostbite to PBR", Lagarde and de Rousiers 2014).
+			const half visibility = vxgi_diffuse.a;
+			lighting.indirect.specular *= saturate(pow(surface.NdotV + visibility, exp2(-16.0 * surface.roughness - 1.0)) - 1.0 + visibility);
+		}
 	}
 	[branch]
 	if (camera.texture_vxgi_specular_index >= 0)

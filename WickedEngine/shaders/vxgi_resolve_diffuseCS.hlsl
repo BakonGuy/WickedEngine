@@ -22,7 +22,7 @@ void main(uint3 DTid : SV_DispatchThreadID)
 
 	Texture3D<half4> voxels = bindless_textures3D_half4[descriptor_index(GetFrame().vxgi.texture_radiance)];
 	half4 trace = ConeTraceDiffuse(voxels, P, N);
-	half4 color = half4(trace.rgb, 1);
+	half4 color = half4(trace.rgb, 1 - trace.a); // alpha: the sky's visibility
 	color.rgb += GetAmbient(N) * (1 - trace.a);
 	
 	output[pixel] = color;

@@ -10047,7 +10047,8 @@ void CreateVXGIResources(VXGIResources& res, XMUINT2 resolution)
 	// Full-resolution outputs (bilateral-upsampled, sampled during shading):
 	desc.width = resolution.x;
 	desc.height = resolution.y;
-	desc.format = Format::R11G11B10_FLOAT;
+	// RGB: the diffuse light; A: how much of the sky the cones found, which occludes environment reflections.
+	desc.format = Format::R16G16B16A16_FLOAT;
 	device->CreateTexture(&desc, nullptr, &res.diffuse);
 	device->SetName(&res.diffuse, "vxgi.diffuse");
 
@@ -10058,7 +10059,7 @@ void CreateVXGIResources(VXGIResources& res, XMUINT2 resolution)
 	// Half-resolution cone-trace targets (the expensive tracing happens here):
 	desc.width = std::max(1u, (resolution.x + 1u) / 2u);
 	desc.height = std::max(1u, (resolution.y + 1u) / 2u);
-	desc.format = Format::R11G11B10_FLOAT;
+	desc.format = Format::R16G16B16A16_FLOAT;
 	device->CreateTexture(&desc, nullptr, &res.diffuse_half);
 	device->SetName(&res.diffuse_half, "vxgi.diffuse_half");
 
