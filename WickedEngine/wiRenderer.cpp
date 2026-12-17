@@ -10105,6 +10105,9 @@ void VXGI_Voxelize(
 	{
 		BindCommonResources(cmd);
 
+		// The voxelizer's lighting reads camera options, so a camera must be bound on this command list:
+		device->BindDynamicConstantBuffer(camera_cb_null, CBSLOT_RENDERER_CAMERA, cmd);
+
 		VoxelizerCB cb;
 		cb.offsetfromPrevFrame = clipmap.offsetfromPrevFrame;
 		cb.clipmap_index = scene.vxgi.clipmap_to_update;
