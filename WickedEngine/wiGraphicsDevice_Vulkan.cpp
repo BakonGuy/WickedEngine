@@ -4353,8 +4353,9 @@ using namespace vulkan_internal;
 				for (uint32_t mip = 0; mip < texture->desc.mip_levels; ++mip)
 				{
 					const SubresourceData& subresourceData = initial_data[initDataIdx++];
-					const uint32_t num_blocks_x = std::max(1u, width / block_size);
-					const uint32_t num_blocks_y = std::max(1u, height / block_size);
+					// Partial blocks at the edge count as whole ones, as the data's rows hold them:
+					const uint32_t num_blocks_x = std::max(1u, (width + block_size - 1) / block_size);
+					const uint32_t num_blocks_y = std::max(1u, (height + block_size - 1) / block_size);
 					const uint32_t dst_rowpitch = num_blocks_x * data_stride;
 					const uint32_t dst_slicepitch = dst_rowpitch * num_blocks_y;
 					const uint32_t src_rowpitch = subresourceData.row_pitch;
@@ -4379,7 +4380,9 @@ using namespace vulkan_internal;
 					{
 						VkBufferImageCopy copyRegion = {};
 						copyRegion.bufferOffset = copyOffset;
-						copyRegion.bufferRowLength = src_rowpitch / data_stride * block_size;
+						// The rows were packed above at dst_rowpitch, which the source's row pitch may exceed
+						// (a texture smaller than its data, as a streamed texture of odd size is):
+						copyRegion.bufferRowLength = num_blocks_x * block_size;
 						copyRegion.bufferImageHeight = 0;
 
 						copyRegion.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
