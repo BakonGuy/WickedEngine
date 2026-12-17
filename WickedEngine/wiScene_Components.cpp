@@ -695,7 +695,10 @@ namespace wi::scene
 				uv_range_min = wi::math::Min(uv_range_min, uv1_stream[i]);
 			}
 
-			if (std::abs(uv_range_max.x - uv_range_min.x) > 65536 || std::abs(uv_range_max.y - uv_range_min.y) > 65536)
+			// A 16 bit UNORM UV steps by range / 65535: past a range of 4 that step is coarser than a quarter
+			//	texel of a 4096 texture, and tiling UVs merged from many parts (or one stray vertex) smear the textures.
+			constexpr float max_unorm_uv_range = 4.0f;
+			if (std::abs(uv_range_max.x - uv_range_min.x) > max_unorm_uv_range || std::abs(uv_range_max.y - uv_range_min.y) > max_unorm_uv_range)
 			{
 				// The bounding box of UVs is too large, fall back to full precision UVs:
 				uv_stride = sizeof(Vertex_UVS32);
