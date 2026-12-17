@@ -6,31 +6,6 @@
 
 static const float VXGI_CLIPMAP_COUNT_RCP = rcp((float)VXGI_CLIPMAP_COUNT);
 
-// Brightness correction for the diffuse cone trace.
-//
-// The step-size scaling in SampleVoxelClipMap (sam *= step_dist / voxelSize)
-// multiplies the sampled radiance by a factor that is >= 2 for the diffuse
-// trace (stepSize == 1 and the cone diameter starts at 2 * voxelSize). That
-// made VXGI diffuse GI roughly 2x brighter than DDGI / Surfel.
-//
-// This is applied to the FINAL ConeTraceDiffuse result rather than inside the
-// per-sample compositing on purpose: ConeTraceDiffuse also drives the recursive
-// voxel radiance feedback (vxgi_temporalCS), and altering the compositing there
-// destabilises that loop (runaway accumulation to white). Scaling the final
-// result can only reduce the feedback-loop gain, so it cannot destabilise a
-// loop that was already stable at full strength.
-static const half VXGI_DIFFUSE_INTENSITY = 0.5;
-
-// Brightness correction for the specular cone trace.
-//
-// ConeTraceSpecular traces with stepSize == vxgi.stepsize (default 1), so it is
-// subject to the same >= 2x step-size over-brightness as the diffuse trace (see
-// VXGI_DIFFUSE_INTENSITY). It is applied to the final ConeTraceSpecular result
-// for the same reason and keeps reflections consistent with the diffuse GI.
-// Unlike the diffuse trace, the specular trace does not feed the voxel radiance
-// back into itself, so this is display-only.
-static const half VXGI_SPECULAR_INTENSITY = 0.5;
-
 // Roughness above which the specular cone trace is skipped entirely.
 //
 // At high roughness the reflection cone is very wide, so its contribution is
@@ -80,8 +55,15 @@ inline half4 SampleVoxelClipMap(in Texture3D<half4> voxels, in float3 P, in uint
 		sam = voxels.SampleLevel(sampler_linear_clamp, tc, 0);
 	}
 
-	// correction:
+	// Correction for the step length: the sample stands for step_dist / voxelSize voxels along the cone, so its
+	// opacity and light are scaled by that. Its light is radiance times opacity, so once the opacity reaches 1 it is
+	// brought back to 1, light and all: an opaque sample returns its voxels' radiance, never more, so the result
+	// needs no scaling down after and the voxels' bounce through vxgi_temporalCS cannot run away.
 	sam *= step_dist / clipmap.voxelSize;
+	if (sam.a > 1)
+	{
+		sam /= sam.a;
+	}
 
 	return sam;
 }
@@ -191,7 +173,7 @@ inline half4 ConeTraceDiffuse(in Texture3D<half4> voxels, in float3 P, in float3
 	}
 	amount /= sum;
 
-	amount.rgb = max(0, amount.rgb) * VXGI_DIFFUSE_INTENSITY;
+	amount.rgb = max(0, amount.rgb);
 	amount.a = saturate(amount.a);
 
 	return amount;
@@ -210,7 +192,7 @@ inline half4 ConeTraceSpecular(in Texture3D<half4> voxels, in float3 P, in float
 	P += coneDirection * (dither(pixel + GetTemporalAASampleRotation()) - 0.5) * GetFrame().vxgi.stepsize;
 
 	half4 amount = ConeTrace(voxels, P, N, coneDirection, aperture, GetFrame().vxgi.stepsize, true);
-	amount.rgb = max(0, amount.rgb) * VXGI_SPECULAR_INTENSITY;
+	amount.rgb = max(0, amount.rgb);
 	amount.a = saturate(amount.a);
 
 	return amount;
