@@ -2488,6 +2488,13 @@ using namespace vulkan_internal;
 					*features_chain = &depth_clip_enable_features;
 					features_chain = &depth_clip_enable_features.pNext;
 				}
+				if (checkExtensionSupport(VK_EXT_LINE_RASTERIZATION_EXTENSION_NAME, available_deviceExtensions))
+				{
+					enabled_deviceExtensions.push_back(VK_EXT_LINE_RASTERIZATION_EXTENSION_NAME);
+					line_rasterization_features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_LINE_RASTERIZATION_FEATURES_EXT;
+					*features_chain = &line_rasterization_features;
+					features_chain = &line_rasterization_features.pNext;
+				}
 				if (checkExtensionSupport(VK_EXT_CONSERVATIVE_RASTERIZATION_EXTENSION_NAME, available_deviceExtensions))
 				{
 					conservativeRasterization = true;
@@ -5016,6 +5023,7 @@ using namespace vulkan_internal;
 		VkPipelineRasterizationStateCreateInfo rasterizer = {};
 		VkPipelineRasterizationDepthClipStateCreateInfoEXT depthClipStateInfo = {};
 		VkPipelineRasterizationConservativeStateCreateInfoEXT rasterizationConservativeState = {};
+		VkPipelineRasterizationLineStateCreateInfoEXT rasterizationLineState = {};
 		VkPipelineViewportStateCreateInfo viewportState = {};
 		VkPipelineDepthStencilStateCreateInfo depthstencil = {};
 		VkSampleMask samplemask = {};
@@ -5182,6 +5190,37 @@ using namespace vulkan_internal;
 
 		// Depth clip will be enabled via Vulkan 1.1 extension VK_EXT_depth_clip_enable:
 		depthClipStateInfo.depthClipEnable = rs_desc.depth_clip_enable ? VK_TRUE : VK_FALSE;
+
+		// Line rasterization as DX12 does it: multisampled lines are rectangles, otherwise
+		// antialiased lines are smooth and the rest are aliased (covering every sample).
+		// Only for line pipelines: some drivers apply a line mode to the whole pipeline, and
+		// multisampling of triangles is lost.
+		if (pso->desc.pt == PrimitiveTopology::LINELIST || pso->desc.pt == PrimitiveTopology::LINESTRIP)
+		{
+			VkLineRasterizationModeEXT lineMode = VK_LINE_RASTERIZATION_MODE_DEFAULT_EXT;
+			if (rs_desc.multisample_enable)
+			{
+				if (line_rasterization_features.rectangularLines == VK_TRUE)
+				{
+					lineMode = VK_LINE_RASTERIZATION_MODE_RECTANGULAR_EXT;
+				}
+			}
+			else if (rs_desc.antialiased_line_enable && line_rasterization_features.smoothLines == VK_TRUE)
+			{
+				lineMode = VK_LINE_RASTERIZATION_MODE_RECTANGULAR_SMOOTH_EXT;
+			}
+			else if (line_rasterization_features.bresenhamLines == VK_TRUE)
+			{
+				lineMode = VK_LINE_RASTERIZATION_MODE_BRESENHAM_EXT;
+			}
+			if (lineMode != VK_LINE_RASTERIZATION_MODE_DEFAULT_EXT)
+			{
+				rasterizationLineState.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_LINE_STATE_CREATE_INFO_EXT;
+				rasterizationLineState.lineRasterizationMode = lineMode;
+				*tail = &rasterizationLineState;
+				tail = &rasterizationLineState.pNext;
+			}
+		}
 
 		if (CheckCapability(GraphicsDeviceCapability::CONSERVATIVE_RASTERIZATION) && rs_desc.conservative_rasterization_enable)
 		{
