@@ -406,7 +406,7 @@ inline void light_rect(in ShaderEntity light, in Surface surface, inout Lighting
 	SurfaceToLight surface_to_light;
 	surface_to_light.create(surface, L);
 	
-	// Solid angle based on the Frostbite presentation: Moving Frostbite to Physically Based Rendering by Sebastien Lagarde, Charles de Rousiers, Siggraph 2014
+	// Form factor based on the Frostbite presentation: Moving Frostbite to Physically Based Rendering by Sebastien Lagarde, Charles de Rousiers, Siggraph 2014 (Listing E.1)
 	//	https://media.contentapi.ea.com/content/dam/eacom/frostbite/files/course-notes-moving-frostbite-to-pbr-v2.pdf
 	const float3 v0 = normalize(p0 - surface.P);
 	const float3 v1 = normalize(p1 - surface.P);
@@ -416,19 +416,8 @@ inline void light_rect(in ShaderEntity light, in Surface surface, inout Lighting
 	const float3 n1 = normalize(cross(v1, v2));
 	const float3 n2 = normalize(cross(v2, v3));
 	const float3 n3 = normalize(cross(v3, v0));
-	const float g0 = acosFast(dot(-n0, n1));
-	const float g1 = acosFast(dot(-n1, n2));
-	const float g2 = acosFast(dot(-n2, n3));
-	const float g3 = acosFast(dot(-n3, n0));
-	const float solid_angle = saturate(g0 + g1 + g2 + g3 - 2 * PI);
-	
-	surface_to_light.NdotL = solid_angle * 0.2 * (
-		saturate(dot(v0, surface.N)) +
-		saturate(dot(v1, surface.N)) +
-		saturate(dot(v2, surface.N)) +
-		saturate(dot(v3, surface.N)) +
-		surface_to_light.NdotL
-	);
+	const float3 form_factor = n0 * acosFast(dot(v0, v1)) + n1 * acosFast(dot(v1, v2)) + n2 * acosFast(dot(v2, v3)) + n3 * acosFast(dot(v3, v0));
+	surface_to_light.NdotL = max(0, -dot(form_factor, surface.N)) * 0.5 / light_area;
 	surface_to_light.NdotL_sss = surface_to_light.NdotL;
 		
 	if (!any(surface_to_light.NdotL_sss))
@@ -460,7 +449,7 @@ inline void light_rect(in ShaderEntity light, in Surface surface, inout Lighting
 		
 	light_color *= attenuation_pointlight(dist2, range, light.GetRange2Rcp()); // dist2 is the closest point on rectangle, so it will not be a falloff from light center, but as if a point light is placed on the closest rectangle point
 	
-	half3 light_color_diffuse = light_color * light_area * PI; // I increase the light color by the surface area, because I want larger lights to illuminate more.
+	half3 light_color_diffuse = light_color * dist2; // the form factor already falls off with distance, only the range fade is needed
 	
 	half3 light_color_specular = light_color;
 
