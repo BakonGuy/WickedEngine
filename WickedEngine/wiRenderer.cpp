@@ -150,6 +150,7 @@ std::atomic<size_t> SHADER_ERRORS{ 0 };
 std::atomic<size_t> SHADER_MISSING{ 0 };
 bool VXGI_ENABLED = false;
 bool VXGI_REFLECTIONS_ENABLED = true;
+float VXGI_MIN_OBJECT_RADIUS = 0.5f;
 bool VXGI_DEBUG = false;
 int VXGI_DEBUG_CLIPMAP = 0;
 bool CAPSULE_SHADOW_ENABLED = false;
@@ -10087,6 +10088,9 @@ void VXGI_Voxelize(
 	AABB bbox;
 	bbox.createFromHalfWidth(clipmap.center, clipmap.extents);
 
+	// Objects much smaller than a voxel of this clipmap are skipped: each still costs a draw, but covers only a fraction of a voxel
+	const float min_object_radius = clipmap.voxelsize * VXGI_MIN_OBJECT_RADIUS;
+
 	renderQueue.init();
 	for (size_t i = 0; i < scene.aabb_objects.size(); ++i)
 	{
@@ -10094,7 +10098,7 @@ void VXGI_Voxelize(
 		if (bbox.intersects(aabb))
 		{
 			const ObjectComponent& object = scene.objects[i];
-			if (object.IsRenderable() && (scene.vxgi.clipmap_to_update < (VXGI_CLIPMAP_COUNT - object.cascadeMask)))
+			if (object.IsRenderable() && (scene.vxgi.clipmap_to_update < (VXGI_CLIPMAP_COUNT - object.cascadeMask)) && object.radius >= min_object_radius)
 			{
 				renderQueue.add(object.mesh_index, uint32_t(i), 0, object.sort_bits);
 			}
@@ -19778,6 +19782,8 @@ void SetVXGIEnabled(bool enabled)
 bool GetVXGIEnabled() { return VXGI_ENABLED; }
 void SetVXGIReflectionsEnabled(bool enabled) { VXGI_REFLECTIONS_ENABLED = enabled; }
 bool GetVXGIReflectionsEnabled() { return VXGI_REFLECTIONS_ENABLED; }
+void SetVXGIMinObjectRadius(float voxels) { VXGI_MIN_OBJECT_RADIUS = voxels; }
+float GetVXGIMinObjectRadius() { return VXGI_MIN_OBJECT_RADIUS; }
 void SetGameSpeed(float value) { GameSpeed = std::max(0.0f, value); }
 float GetGameSpeed() { return GameSpeed; }
 void SetShadowsEnabled(bool value)

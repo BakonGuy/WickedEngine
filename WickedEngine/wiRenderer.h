@@ -1274,6 +1274,9 @@ namespace wi::renderer
 	bool GetVXGIEnabled();
 	void SetVXGIReflectionsEnabled(bool enabled);
 	bool GetVXGIReflectionsEnabled();
+	// Objects whose bounding sphere radius is less than this times the voxel size (half of a voxel's width) of the clipmap being voxelized are not voxelized into it (0: voxelize every object)
+	void SetVXGIMinObjectRadius(float voxels);
+	float GetVXGIMinObjectRadius();
 	void SetGameSpeed(float value);
 	float GetGameSpeed();
 	void SetShadowsEnabled(bool value);
